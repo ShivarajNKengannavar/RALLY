@@ -1,4 +1,4 @@
-name: Deploy RALLY preview
+name: Build RALLY film and deploy preview
 on:
   push:
     branches: [main]
@@ -7,19 +7,55 @@ permissions:
   contents: read
   pages: write
   id-token: write
+concurrency:
+  group: rally-preview
+  cancel-in-progress: true
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install and verify
+        run: |
+          npm install
+          npm test
+          node --check docs/app.js
+          node --check docs/film.js
+          node --check public/app.js
+          node --check public/film.js
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Bundle Three.js locally
+        run: |
+          mkdir -p docs/vendor
+          cp node_modules/three/build/three.module.js docs/vendor/
+          sed -i 's#https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js#./vendor/three.module.js#g' docs/app.js docs/film-preview.html
+      - name: Render original film and browser smoke test
+        run: |
+          python3 -m http.server 8080 --directory docs > /tmp/rally-http.log 2>&1 &
+          node scripts/record.mjs
+          python3 scripts/soundtrack.py
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          ffmpeg -y -framerate 20 -i frames/%04d.png -i film.wav -c:v libx264 -preset fast -crf 20 -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart -shortest docs/rally-film.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rally-cinematic-film
+          path: docs/rally-film.mp4
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
   deploy:
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-        with:
-          enablement: true
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: docs
       - uses: actions/deploy-pages@v4
         id: deployment
