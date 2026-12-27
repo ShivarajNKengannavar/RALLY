@@ -1,3 +1,4 @@
+import {loadAthlete} from './athletes.js';
 // RALLY: The Point Before the Point. Original, deterministic real-time brand film.
 export function createFilm(T, canvas, caption, progress, cue) {
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,preserveDrawingBuffer:true});
@@ -35,8 +36,12 @@ export function createFilm(T, canvas, caption, progress, cue) {
  function pose(k=0,mark=0){let l=V(-.18,.8,0),r=V(.18,.8,0),lk=V(-.36,.42,.12),rk=V(.36,.4,-.1),lf=V(-.45,.09,.18),rf=V(.45,.09,-.15),sh=V(.24,1.36,0),el=V(.41+.18*k,1.13,.12),wr=V(.61+.15*k,1.28+.17*k,.29+.20*k),sl=V(-.24,1.36,0),le=V(-.40,1.13,.1),lw=V(-.45,1.0,.27);
  if(mark){l=V(0,.79,0);r=V(0,.79,0);lk=V(0,.44,0);rk=V(.32,.09,0);lf=V(0,.09,0);rf=V(.78,.09,0);sh=V(0,1.34,0);el=V(.29,1.11,0);wr=V(.65,1.28,0);sl=V(-.04,1.32,0);le=V(-.06,1.04,0);lw=V(-.02,.89,0);}
  [[l,lk],[lk,lf],[r,rk],[rk,rf]].forEach((p,i)=>setBeam(legs[i],...p));[[sh,el],[el,wr],[sl,le],[le,lw]].forEach((p,i)=>setBeam(arms[i],...p));feet[0].position.copy(lf);feet[1].position.copy(rf);bat.position.copy(wr).add(V(.09,.18,.03));bat.rotation.set(.12,-.35+k*.7,-.35+k*.5);torso.rotation.z=-k*.14;head.rotation.y=k*.2;}
- return {root,pose};}
+ return {root,pose,bat};}
  const a=athlete(shirt),b=athlete(red);
+ const humans=[null,null],people=[a,b],original=people.map(p=>[...p.root.children]);
+ const assetsReady=Promise.allSettled(people.map((p,i)=>loadAthlete(T,p.root,i).then(h=>{humans[i]=h;return h;})));
+ function updateHuman(t){people.forEach((p,i)=>{let h=humans[i];if(!h)return;let live=t>=7.5&&t<18;h.rig.visible=live;original[i].forEach(o=>o.visible=!live||o===p.bat);if(!live)return;let k=t<11.5?0:Math.cos((t-11.5-i)*Math.PI)*.75;h.pose(k);p.root.updateMatrixWorld(true);p.bat.position.copy(p.root.worldToLocal(h.hand.getWorldPosition(new T.Vector3())));p.bat.position.y+=.12;p.bat.rotation.set(.08,.35*k,-.40+k*.3);});}
+ 
  const dust=new T.BufferGeometry(),pts=new Float32Array(240*3);let seed=17;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;for(let i=0;i<pts.length;i+=3){pts[i]=(rand()-.5)*14;pts[i+1]=rand()*7;pts[i+2]=(rand()-.5)*10}dust.setAttribute('position',new T.BufferAttribute(pts,3));scene.add(new T.Points(dust,new T.PointsMaterial({color:0xbfd5ef,size:.025,transparent:true,opacity:.42,depthWrite:false})));
  const stands=group(scene);for(let side of [-1,1])for(let row=0;row<5;row++){box(stands,dark,1.1,.28,11,side*(4+row*.8),row*.34+.12,0);let heads=new T.InstancedMesh(new T.SphereGeometry(.11,8,6),skin,22),bodies=new T.InstancedMesh(new T.CapsuleGeometry(.16,.24,2,6),shirt,22),d=new T.Object3D();for(let i=0;i<22;i++){d.position.set(side*(4+row*.8),row*.34+.62,-5.1+i*.48);d.updateMatrix();heads.setMatrixAt(i,d.matrix);d.position.y-=.28;d.updateMatrix();bodies.setMatrixAt(i,d.matrix);bodies.setColorAt(i,new T.Color([0x283746,0x55596a,0x803c3f,0x77716d][(i+row)%4]));}stands.add(heads,bodies)}
  for(let x of [-4,4])for(let z of [-4,0,4])box(stands,new T.MeshBasicMaterial({color:0xd9ecff}),1.4,.06,.3,x,5.8,z);
@@ -52,7 +57,7 @@ export function createFilm(T, canvas, caption, progress, cue) {
  else if(t<18){net.scale.y=1;let v=(t-11.5),n=Math.floor(v),p=v-n,dir=n%2===0?1:-1;a.root.visible=b.root.visible=true;a.root.position.set(-.34+Math.sin(v*2)*.4,0,3.0);b.root.position.set(.34+Math.sin(v*2+1)*.4,0,-3.7);a.root.rotation.y=Math.PI;b.root.rotation.y=0;a.pose(dir===1?Math.cos(p*Math.PI*2):-.2);b.pose(dir===-1?Math.cos(p*Math.PI*2):-.2);ball.position.set(Math.sin(v*1.9)*.6,1.57+Math.abs(Math.sin(p*Math.PI*2))*.72,mix(2.75,-3.45,dir===1?p:1-p));camera.position.set(5.1*Math.cos(v*.2),2.5+v*.12,6.9+Math.sin(v*.2)*2);camera.lookAt(0,1.05,-.4);}
  else {let p=ease((t-18)/5);letters.forEach((o,i)=>{o.visible=i!==2||p<.24;o.position.set(slots[i],.12+(1-p)*Math.abs(i-2)*.6,0);o.rotation.set((1-p)*.42,(1-p)*(i-2)*.42,0);o.scale.setScalar(.65+.35*p);});a.root.visible=true;a.root.position.set(mix(-.45,-.45,p),.04,0);a.root.rotation.y=0;a.pose(0,1);a.root.scale.setScalar(.98);a.root.visible=p>=.24;camera.position.set(mix(6,0,p),mix(3.1,1.25,p),mix(9,11.5,p));camera.lookAt(0,.96,0);if(camera.aspect<1.4)camera.position.z*=1.4/camera.aspect;}
  if(t>=23){letters[2].visible=false;key.intensity=150+Math.sin(t*1.2)*4}
- caption.textContent=beats.filter(x=>x[0]<=t).at(-1)[1];progress.style.width=t/27*100+'%';if(withSound&&t>=last)sounds.forEach(([at,name])=>{if(last<at&&t>=at)cue(name)});last=t;renderer.render(scene,camera);
+ updateHuman(t);caption.textContent=beats.filter(x=>x[0]<=t).at(-1)[1];progress.style.width=t/27*100+'%';if(withSound&&t>=last)sounds.forEach(([at,name])=>{if(last<at&&t>=at)cue(name)});last=t;renderer.render(scene,camera);
  }
- return {render,reset(){last=-1},dispose(){renderer.dispose()}};
+ return {render,assetsReady,reset(){last=-1},dispose(){renderer.dispose()}};
 }
