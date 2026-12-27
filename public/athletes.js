@@ -14,5 +14,5 @@ export async function loadAthlete(T,root,index){
  root.add(rig);
  // Hand-authored joint motion; replace with licensed captured stroke clips when available.
  function pose(k){let q=Math.max(-1,Math.min(1,k));rotate(spine,.10,.24*q,.08*q);rotate(arm,-.28,.25*q,-.85+.28*q);rotate(fore,-.72-.30*q,.18,.08);rotate(hand,-.1,.10*q,.15*q);rotate(leftArm,.1,-.25,.70);rotate(leftFore,-.55,0,0);rotate(rightThigh,-.18,0,-.09);rotate(leftThigh,-.18,0,.09);rotate(rightCalf,.30,0,0);rotate(leftCalf,.30,0,0);model.updateMatrixWorld(true)}
- return {rig,hand,pose};
+ return {rig,hand,pose,chain:[fore,arm]};
 }
