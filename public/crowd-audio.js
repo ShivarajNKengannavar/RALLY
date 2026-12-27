@@ -1,0 +1,3 @@
+// Real CC0 crowd recordings, with synthesized fallback retained by caller.
+const base='https://raw.githubusercontent.com/chrisguindon/open-clutch-xi/main/public/assets/audio/';
+export function createCrowdAudio(){let bed=new Audio(base+'ambience.mp3'),cheer=new Audio(base+'cheer.mp3');bed.loop=true;bed.preload='none';cheer.preload='none';bed.volume=.17;cheer.volume=.55;let active=false;return {async enable(){try{await bed.play();active=true;return true}catch{return false}},mute(){active=false;bed.pause();cheer.pause()},point(){if(active){cheer.currentTime=0;cheer.play().catch(()=>{})}},rally(n){if(active)bed.volume=Math.min(.35,.12+n*.012)}}}
