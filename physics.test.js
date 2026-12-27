@@ -1,0 +1,2 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {game,input,step} from './physics.js';
+test('clamp input and reject nonfinite',()=>{let g=game();input(g,0,{x:99,tilt:Infinity,swing:true});assert.equal(g.p[0].x,1.15);assert.equal(g.p[0].tilt,0);assert.ok(g.p[0].hit>0)});test('serve and resolve point',()=>{let g=game();input(g,0,{swing:true});for(let i=0;i<600;i++)step(g,1/120);assert.equal(g.score[0]+g.score[1],1);assert.equal(g.phase,'ready');});
